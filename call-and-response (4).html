@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call and Response Bass</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --line:#262b36; --ink:#e7e9ee; --muted:#8a92a3;
+    --accent:#5eead4; --accent-ink:#052e2a; --ok:#34d399; --bad:#f87171; --warn:#fbbf24;
+    --radius:12px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#f5f6f8; --panel:#ffffff; --line:#e2e5eb; --ink:#14171f; --muted:#5b6475;
+      --accent:#0f766e; --accent-ink:#ffffff; --ok:#15803d; --bad:#b91c1c; --warn:#a16207;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f1115; --panel:#171a21; --line:#262b36; --ink:#e7e9ee; --muted:#8a92a3;
+    --accent:#5eead4; --accent-ink:#052e2a; --ok:#34d399; --bad:#f87171; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:680px;margin:0 auto;padding:28px 16px 40px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:1.25rem;font-weight:650;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:.85rem}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+  .controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+  @media (max-width:520px){.controls{grid-template-columns:1fr}}
+  .ctl{display:flex;flex-direction:column;gap:6px}
+  .ctl-head{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .ctl-head b{color:var(--ink);font-weight:600;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 16px;border-radius:10px;cursor:pointer;min-height:44px}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  button:disabled{opacity:.45;cursor:default}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .stage{min-height:92px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+  .notes{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-family:var(--mono);font-size:.95rem;padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .placeholder{color:var(--muted);font-size:.92rem}
+  .status{font-size:.9rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+  .dot.live{background:var(--accent);animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  .bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:2px}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s linear}
+  #verdict{font-size:1.35rem;font-weight:650;padding:14px 16px;border-radius:var(--radius);display:none;margin-bottom:14px;border:1px solid var(--line)}
+  #verdict.show{display:block}
+  #verdict.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 10%,var(--panel))}
+  #verdict.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+  table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+  th{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:8px;border-bottom:1px solid var(--line)}
+  td.mono{font-family:var(--mono)}
+  tr:last-child td{border-bottom:0}
+  .ok{color:var(--ok)} .bad-t{color:var(--bad)}
+  .extra{color:var(--bad);font-size:.9rem;margin:10px 0 0}
+  #staff{min-height:110px;display:flex;align-items:center}
+  #staff svg{display:block}
+  #micCard{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  #micCard[hidden]{display:none}
+  #micMsg{font-size:.92rem;color:var(--muted);flex:1;min-width:200px}
+  .pill{font-size:.8rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,var(--line))}
+  .pill.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
+  .pill.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,var(--line))}
+  #count{font-size:3.4rem;font-weight:700;text-align:center;min-height:1.3em;line-height:1.2;color:var(--accent);font-variant-numeric:tabular-nums;transition:transform .12s ease-out}
+  #count.beat{transform:scale(1.2)}
+  #ear{width:18px;height:18px;border-radius:50%;background:#ef4444;opacity:.2;margin:0 auto 10px;transition:opacity .15s}
+  #ear.on{opacity:1;animation:ear .5s ease-in-out infinite}
+  @keyframes ear{50%{transform:scale(1.35)}}
+  #meter{margin-top:8px}
+  #meter i{transition:width .05s linear;background:var(--ok)}
+  footer{color:var(--muted);font-size:.8rem;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Call and Response Bass</h1>
+    <span class="sub">Headphones on. Play back what you hear.</span>
+    <span id="micPill" class="pill">Mic: checking</span>
+  </header>
+
+  <section class="card" id="micCard" hidden>
+    <span id="micMsg">Checking microphone access…</span>
+    <button id="micBtn" class="primary" hidden>Allow microphone</button>
+  </section>
+
+  <section class="card">
+    <div class="controls">
+      <label class="ctl">
+        <span class="ctl-head">Tempo <b><span id="tempoV">90</span> bpm</b></span>
+        <input id="tempo" type="range" min="60" max="140" value="90">
+      </label>
+      <label class="ctl">
+        <span class="ctl-head">Notes <b id="lenV">5</b></span>
+        <input id="len" type="range" min="3" max="7" value="5">
+      </label>
+      <label class="ctl">
+        <span class="ctl-head">Pitch tolerance <b><span id="ptolV">40</span> cents</b></span>
+        <input id="ptol" type="range" min="10" max="80" value="40">
+      </label>
+      <label class="ctl">
+        <span class="ctl-head">Timing tolerance <b><span id="rtolV">80</span> ms</b></span>
+        <input id="rtol" type="range" min="20" max="200" value="80">
+      </label>
+    </div>
+    <div class="actions">
+      <button id="go" class="primary">New phrase and play</button>
+      <button id="replay" disabled>Replay same phrase</button>
+    </div>
+  </section>
+
+  <section class="card stage">
+    <div id="staff" class="placeholder">Notation appears when the phrase plays.</div>
+    <div id="phrase" class="placeholder">The note names appear after your take.</div>
+    <div class="status"><span id="dot" class="dot"></span><span id="status">Press "New phrase and play" to start.</span></div>
+    <div id="count"></div>
+    <div id="ear" title="Lights up and pulses while the app hears sound"></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="bar" id="meter" title="Mic level"><i id="level"></i></div>
+  </section>
+
+  <div id="verdict"></div>
+  <section class="card" id="detailCard" hidden>
+    <div id="detail"></div>
+  </section>
+
+  <footer>Tolerances are tunable heuristics, not research-derived values. Adjust by feel.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SCALES = { major:[0,2,4,5,7,9,11], minor:[0,2,3,5,7,8,10] };
+const GAP = 3;          // alignment cost for a missing or extra note
+const MIN_NOTE_MS = 70; // shorter voiced blips are ignored
+const DETECT_MS = 50;   // pitch analysis rate (~20 Hz) to keep CPU reasonable
+
+let ctx = null, analyser = null, stream = null, buf = null;
+let phrase = null, busy = false;
+
+const midiName = m => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+for (const [id, vid] of [['tempo','tempoV'],['len','lenV'],['ptol','ptolV'],['rtol','rtolV']]) {
+  $(id).oninput = () => $(vid).textContent = $(id).value;
+}
+
+function setStatus(text, live = false) {
+  $('status').textContent = text;
+  $('dot').className = 'dot' + (live ? ' live' : '');
+}
+
+function ensureCtx() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+/* ---------- phrase generation ---------- */
+function makePhrase(n) {
+  const pc = Math.floor(Math.random() * 12);
+  const deg = SCALES[Math.random() < 0.5 ? 'major' : 'minor'];
+  const pool = [];
+  for (let m = 28; m <= 55; m++) if (deg.includes(((m - pc) % 12 + 12) % 12)) pool.push(m);
+
+  // random walk through the pool, steps of 1 to 2 scale degrees
+  let k = Math.floor(pool.length * 0.4) + Math.floor(Math.random() * 4);
+  const midis = [pool[k]];
+  for (let i = 1; i < n; i++) {
+    let step = Math.floor(Math.random() * 5) - 2;
+    if (step === 0) step = 1;
+    k = Math.max(0, Math.min(pool.length - 1, k + step));
+    midis.push(pool[k]);
+  }
+
+  // rhythm: n notes filling 4 beats on an eighth-note grid
+  const cuts = [1,2,3,4,5,6,7].sort(() => Math.random() - 0.5).slice(0, n - 1).sort((a,b) => a - b);
+  const b = [0, ...cuts, 8];
+  return {
+    notes: midis.map((midi, i) => ({ midi, beat: b[i] * 0.5, dur: (b[i+1] - b[i]) * 0.5 })),
+    totalBeats: 4
+  };
+}
+
+/* ---------- metronome click ---------- */
+function click(t, accent) {
+  const c = ensureCtx();
+  const o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = accent ? 1600 : 1000;
+  g.gain.setValueAtTime(accent ? 0.5 : 0.3, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  o.connect(g).connect(c.destination);
+  o.start(t);
+  o.stop(t + 0.06);
+}
+
+/* ---------- playback ---------- */
+function playPhrase(bpm) {
+  const c = ensureCtx();
+  const beat = 60 / bpm;
+  const t0 = c.currentTime + 0.15;
+  let end = t0 + phrase.totalBeats * beat;   // the full bar, so the metronome runs to the end
+  for (let b = 0; b < phrase.totalBeats; b++) click(t0 + b * beat, b === 0);
+  for (const n of phrase.notes) {
+    const start = t0 + n.beat * beat, dur = n.dur * beat;
+    const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+    o.type = 'sawtooth';
+    o.frequency.value = mtof(n.midi);
+    f.type = 'lowpass';
+    f.frequency.value = 700;
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(0.4, start + 0.01);
+    g.gain.setValueAtTime(0.4, start + dur * 0.85);
+    g.gain.linearRampToValueAtTime(0, start + dur);
+    o.connect(f).connect(g).connect(c.destination);
+    o.start(start);
+    o.stop(start + dur + 0.02);
+    end = Math.max(end, start + dur);
+  }
+  return new Promise(r => setTimeout(r, (end - c.currentTime) * 1000 + 50));
+}
+
+/* ---------- microphone and pitch detection ---------- */
+async function ensureMic() {
+  if (analyser) return;
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  });
+  const c = ensureCtx();
+  const src = c.createMediaStreamSource(stream);
+  analyser = c.createAnalyser();
+  analyser.fftSize = 4096;
+  src.connect(analyser);
+  buf = new Float32Array(analyser.fftSize);
+  setMicPill('Mic: ready', 'ok');
+}
+
+function setMicPill(text, cls) {
+  const p = $('micPill');
+  p.textContent = text;
+  p.className = 'pill' + (cls ? ' ' + cls : '');
+}
+
+// Autocorrelation pitch detector. Returns {midi, conf} or null if unvoiced.
+function detect(sr) {
+  analyser.getFloatTimeDomainData(buf);
+  const N = 2048;
+  let r0 = 0;
+  for (let i = 0; i < N; i++) r0 += buf[i] * buf[i];
+  if (Math.sqrt(r0 / N) < 0.01) return null;
+
+  const minLag = Math.floor(sr / 400), maxLag = Math.ceil(sr / 35);
+  const c = new Float32Array(maxLag + 2);
+  let best = 0;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let s = 0, e = 0;
+    for (let i = 0; i < N; i++) { const x = buf[i + lag]; s += buf[i] * x; e += x * x; }
+    c[lag] = s / Math.sqrt(r0 * e + 1e-12);
+    if (c[lag] > best) best = c[lag];
+  }
+  if (best < 0.85) return null;
+
+  // take the first peak near the maximum to avoid octave-down errors
+  let lag = minLag;
+  for (let l = minLag + 1; l < maxLag; l++) {
+    if (c[l] >= 0.9 * best && c[l] >= c[l-1] && c[l] >= c[l+1]) { lag = l; break; }
+  }
+  // parabolic interpolation for sub-sample accuracy
+  const a = c[lag-1], b = c[lag], d = c[lag+1];
+  const denom = a - 2*b + d;
+  const shift = Math.abs(denom) > 1e-9 ? 0.5 * (a - d) / denom : 0;
+  const f = sr / (lag + shift);
+  return { midi: 69 + 12 * Math.log2(f / 440), conf: best };
+}
+
+/* ---------- segmentation into notes ---------- */
+function segment(frames) {
+  const notes = [];
+  let cur = null;
+  const close = () => {
+    if (cur && cur.last - cur.start >= MIN_NOTE_MS) {
+      notes.push({ onset: cur.start, midi: cur.ref });
+    }
+    cur = null;
+  };
+  for (const f of frames) {
+    if (f.midi == null) { close(); continue; }
+    if (cur && Math.abs(f.midi - cur.ref) < 0.5) {
+      cur.sum += f.midi; cur.count++;
+      cur.ref = cur.sum / cur.count;
+      cur.last = f.t;
+    } else {
+      close();
+      cur = { start: f.t, last: f.t, sum: f.midi, count: 1, ref: f.midi };
+    }
+  }
+  close();
+  return notes;
+}
+
+/* ---------- evaluation ---------- */
+function evaluate(target, played, ptol, rtol, beatMs) {
+  const n = target.length, m = played.length;
+  const sub = (i, j) => Math.abs(played[j].midi - target[i].midi);
+
+  // global alignment on pitch, so a missing or extra note does not shift every later note
+  const D = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  for (let i = 0; i <= n; i++) D[i][0] = i * GAP;
+  for (let j = 0; j <= m; j++) D[0][j] = j * GAP;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+    D[i][j] = Math.min(D[i-1][j-1] + sub(i-1, j-1), D[i-1][j] + GAP, D[i][j-1] + GAP);
+  }
+  const pairOf = new Array(n).fill(-1);
+  let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && Math.abs(D[i][j] - (D[i-1][j-1] + sub(i-1, j-1))) < 1e-9) {
+      pairOf[i-1] = j-1; i--; j--;
+    } else if (i > 0 && Math.abs(D[i][j] - (D[i-1][j] + GAP)) < 1e-9) {
+      i--;
+    } else {
+      j--;
+    }
+  }
+
+  const usedPlayed = new Set(pairOf.filter(x => x >= 0));
+  const rows = target.map((t, k) => {
+    const p = pairOf[k] >= 0 ? played[pairOf[k]] : null;
+    const dc = p ? (p.midi - t.midi) * 100 : null;
+    return {
+      target: t.midi, played: p ? p.midi : null, dc,
+      pitchOk: p ? Math.abs(dc) <= ptol : false,
+      rdev: null, rhyOk: null
+    };
+  });
+
+  // timing: compare inter-onset intervals between consecutive matched notes,
+  // so the mic's fixed latency cancels out
+  for (let k = 0; k < n - 1; k++) {
+    const a = pairOf[k], b = pairOf[k+1];
+    if (a >= 0 && b >= 0 && b === a + 1) {
+      const tIOI = (target[k+1].beat - target[k].beat) * beatMs;
+      const pIOI = played[b].onset - played[a].onset;
+      rows[k].rdev = pIOI - tIOI;
+      rows[k].rhyOk = Math.abs(rows[k].rdev) <= rtol;
+    }
+  }
+
+  const extra = m - usedPlayed.size;
+  const ok = rows.every(r => r.pitchOk && r.rhyOk !== false) && extra === 0;
+  return { ok, rows, extra };
+}
+
+function report(res) {
+  const v = $('verdict');
+  v.textContent = res.ok ? 'Correct' : 'Not quite';
+  v.className = 'show ' + (res.ok ? 'ok' : 'bad');
+
+  let h = '<table><tr><th>#</th><th>Target</th><th>Played</th><th>Pitch</th><th>Timing</th></tr>';
+  res.rows.forEach((r, k) => {
+    const pCls = r.pitchOk ? 'ok' : 'bad-t';
+    const pTxt = r.dc == null ? 'missing' : (r.dc > 0 ? '+' : '') + Math.round(r.dc) + ' c';
+    const rCls = r.rhyOk == null ? '' : (r.rhyOk ? 'ok' : 'bad-t');
+    const rTxt = r.rdev == null ? '–' : (r.rdev > 0 ? '+' : '') + Math.round(r.rdev) + ' ms';
+    h += `<tr><td>${k+1}</td><td class="mono">${midiName(r.target)}</td>` +
+         `<td class="mono">${r.played == null ? '–' : midiName(Math.round(r.played))}</td>` +
+         `<td class="mono ${pCls}">${pTxt}</td><td class="mono ${rCls}">${rTxt}</td></tr>`;
+  });
+  h += '</table>';
+  if (res.extra > 0) h += `<p class="extra">${res.extra} extra note(s) played.</p>`;
+  $('detail').innerHTML = h;
+  $('detailCard').hidden = false;
+}
+
+/* ---------- notation: simplified bass-clef staff as inline SVG ---------- */
+function renderStaff(notes, totalBeats) {
+  const W = 560, y0 = 100, step = 5;   // y0 = bottom staff line, 5 px per diatonic step
+  const x0 = 58, x1 = W - 24;
+  // diatonic index: octave * 7 + letter (C=0 ... B=6); bottom line G2 = 18
+  const dia = m => (Math.floor(m / 12) - 1) * 7 + [0,0,1,1,2,3,3,4,4,5,5,6][((m % 12) + 12) % 12];
+  const isAcc = m => [1,3,6,8,10].includes(((m % 12) + 12) % 12);
+  const yOf = d => y0 - (d - 18) * step;
+  const xOf = b => x0 + 24 + (b / totalBeats) * (x1 - x0 - 36);
+
+  let s = '';
+  for (let k = 0; k < 5; k++) {
+    s += `<line x1="${x0}" x2="${x1}" y1="${y0 - 10*k}" y2="${y0 - 10*k}" style="stroke:var(--muted);stroke-width:1"/>`;
+  }
+  s += `<text x="${x0 - 44}" y="${y0 - 8}" style="fill:var(--ink);font-size:44px;font-family:serif">𝄢</text>`;
+  s += `<line x1="${x1}" x2="${x1}" y1="${y0 - 40}" y2="${y0}" style="stroke:var(--ink);stroke-width:2"/>`;
+
+  for (const n of notes) {
+    const cx = xOf(n.beat), d = dia(n.midi), cy = yOf(d);
+    for (let e = 16; e >= d; e -= 2) {   // ledger lines below the staff
+      s += `<line x1="${cx-10}" x2="${cx+10}" y1="${yOf(e)}" y2="${yOf(e)}" style="stroke:var(--ink);stroke-width:1"/>`;
+    }
+    const filled = n.dur < 2;
+    s += `<ellipse cx="${cx}" cy="${cy}" rx="6" ry="4.5" transform="rotate(-20 ${cx} ${cy})" style="fill:${filled ? 'var(--ink)' : 'none'};stroke:var(--ink);stroke-width:1.6"/>`;
+    if (n.dur < 4) {
+      const up = d < 22, sx = up ? cx + 5.5 : cx - 5.5, ty = up ? cy - 34 : cy + 34;
+      s += `<line x1="${sx}" x2="${sx}" y1="${cy}" y2="${ty}" style="stroke:var(--ink);stroke-width:1.3"/>`;
+      if (n.dur <= 0.5) {
+        s += `<path d="M${sx} ${ty} q ${up ? 9 : -9} 6 ${up ? 3 : -3} 16" style="fill:none;stroke:var(--ink);stroke-width:1.3"/>`;
+      }
+    }
+    if (isAcc(n.midi)) s += `<text x="${cx - 17}" y="${cy + 5}" style="fill:var(--ink);font-size:15px">♯</text>`;
+    if (n.dur === 1.5 || n.dur === 3) s += `<circle cx="${cx + 11}" cy="${cy - 2}" r="1.8" style="fill:var(--ink)"/>`;
+  }
+  return `<svg viewBox="0 0 ${W} 130" width="100%" role="img" aria-label="Phrase in bass clef">${s}</svg>`;
+}
+
+/* ---------- count-in: four clicked beats before the player's window ---------- */
+async function countIn(bpm) {
+  const c = ensureCtx();
+  const beat = 60 / bpm;
+  const t0 = c.currentTime + 0.05;
+  for (let b = 0; b < 4; b++) click(t0 + b * beat, b === 0);
+  for (let b = 0; b < 4; b++) {
+    $('count').textContent = 4 - b;
+    $('count').classList.add('beat');
+    setTimeout(() => $('count').classList.remove('beat'), 120);
+    setStatus('Get ready', true);
+    await new Promise(r => setTimeout(r, beat * 1000));
+  }
+  $('count').textContent = 'Play';
+}
+
+/* ---------- one turn: play, record, judge ---------- */
+async function runTurn() {
+  if (busy) return;
+  busy = true;
+  $('go').disabled = true;
+  $('replay').disabled = true;
+  $('verdict').className = '';
+  $('verdict').textContent = '';
+  $('detail').innerHTML = '';
+  $('detailCard').hidden = true;
+  $('prog').style.width = '0%';
+
+  try {
+    const bpm = +$('tempo').value;
+    const beatMs = 60000 / bpm;
+    // request the mic in parallel, so a pending or refused permission can't stop the phrase from playing
+    const micReady = ensureMic();
+    micReady.catch(() => {});
+    $('staff').innerHTML = renderStaff(phrase.notes, phrase.totalBeats);
+    $('phrase').className = 'placeholder';
+    $('phrase').textContent = 'Listen, then play it back.';
+    setStatus('Listen', true);
+    await playPhrase(bpm);
+    await countIn(bpm);
+
+    await micReady;   // throws here if the mic was refused, which the catch block reports
+    const sr = ensureCtx().sampleRate;
+    $('count').textContent = '';
+    setStatus('Listening. Play it back now.', true);
+
+    const frames = [];
+    let peak = 0;
+    const start = performance.now();
+    const recMs = (phrase.totalBeats + 2) * beatMs;
+    await new Promise(resolve => {
+      const timer = setInterval(() => {
+        const el = performance.now() - start;
+        $('prog').style.width = Math.min(100, el / recMs * 100) + '%';
+        if (el >= recMs) { clearInterval(timer); resolve(); return; }
+        const f = detect(sr);
+        let energy = 0;
+        for (let i = 0; i < 2048; i++) energy += buf[i] * buf[i];
+        const rms = Math.sqrt(energy / 2048);
+        peak = Math.max(peak, rms);
+        $('level').style.width = Math.min(100, rms * 400) + '%';
+        $('ear').classList.toggle('on', rms > 0.01);
+        frames.push({ t: el, midi: f ? f.midi : null });
+      }, DETECT_MS);
+    });
+
+    const played = segment(frames).map(n => ({ midi: n.midi, onset: n.onset }));
+    const target = phrase.notes.map(n => ({ midi: n.midi, beat: n.beat }));
+    const res = evaluate(target, played, +$('ptol').value, +$('rtol').value, beatMs);
+
+    $('phrase').className = 'notes';
+    $('phrase').innerHTML = phrase.notes.map(n => `<span class="chip">${midiName(n.midi)}</span>`).join('');
+    if (peak < 0.005) {
+      setStatus('No input detected. The mic level never moved. Check the mic permission and which input the browser is using.');
+    } else {
+      setStatus(played.length ? `Heard ${played.length} note(s).` : 'Heard nothing. Play louder or closer to the mic.');
+    }
+    report(res);
+  } catch (err) {
+    setStatus('Mic error: ' + err.message + '. Needs localhost or https, and mic permission.');
+  } finally {
+    $('prog').style.width = '100%';
+    $('level').style.width = '0%';
+    $('ear').classList.remove('on');
+    $('count').textContent = '';
+    busy = false;
+    $('go').disabled = false;
+    $('replay').disabled = false;
+  }
+}
+
+/* ---------- on open: check mic access, ask through the app if needed ---------- */
+async function checkMic() {
+  const card = $('micCard'), msg = $('micMsg'), btn = $('micBtn');
+  card.hidden = false;
+  let state = 'unknown';
+  try {
+    const perm = await navigator.permissions.query({ name: 'microphone' });
+    state = perm.state;
+    perm.onchange = checkMic;   // re-check if the user changes it in browser settings
+  } catch (e) { /* Permissions API may not know 'microphone' in this browser */ }
+
+  if (state === 'granted') {
+    card.hidden = true;
+    setMicPill('Mic: ready', 'ok');
+    ensureMic().catch(() => {});
+    return;
+  }
+  btn.hidden = false;
+  if (state === 'denied') {
+    setMicPill('Mic: blocked', 'bad');
+    msg.textContent = 'Chrome has blocked the microphone for this page, and it won\'t ask again on its own. Click the icon at the left of the address bar, open Site settings, set Microphone to Allow, then reload. If you are viewing this inside the chat preview, open the file directly from localhost or https instead.';
+    btn.textContent = 'Try again';
+  } else {
+    setMicPill(state === 'prompt' ? 'Mic: needs access' : 'Mic: not checked', 'warn');
+    btn.textContent = 'Allow microphone';
+    msg.textContent = 'This app needs the microphone to hear your playing.';
+  }
+}
+
+$('micBtn').onclick = async () => {
+  try {
+    await ensureMic();
+    checkMic();
+  } catch (err) {
+    setMicPill('Mic: failed', 'bad');
+    $('micMsg').textContent = 'Microphone not available: ' + err.message + '. Check the browser permission and that you are on localhost or https.';
+  }
+};
+
+$('go').onclick = () => {
+  phrase = makePhrase(+$('len').value);
+  $('replay').disabled = false;
+  runTurn();
+};
+$('replay').onclick = () => { if (phrase) runTurn(); };
+checkMic();
+</script>
+</body>
+</html>
